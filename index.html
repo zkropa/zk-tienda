@@ -63,6 +63,14 @@ const opts=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
 const img=(id,c='foto')=>id?`<img class="${c}" src="${BLOB}${esc(id)}" alt="">`:`<div class="${c}"></div>`;
 const say=t=>$('#msg').textContent=t;
 const gone=new Set();
+const TAGS=['Nuevo','Destacado','Oferta','Más vendido'];
+const tags=p=>[...(p.tags||[]),p.promo].filter(Boolean).map(t=>`<span class="badge">${esc(t)}</span>`).join('');
+const before=p=>+p.antes>+p.precio?`<s><small>${money(p.antes)}</small></s> <small>${Math.round(100-p.precio*100/p.antes)}% OFF</small>`:'';
+const left=(p,t,c)=>{const v=p.stocks?.[t+'|'+c];return v===undefined||v===''?Infinity:+v};
+function stockGrid(p){
+  const box=$('#stocks'),old={...p.stocks};for(const i of box.querySelectorAll('input'))old[i.dataset.k]=i.value;
+  box.innerHTML=list($('#colores').value).map(c=>list($('#talles').value).map(t=>`<label>${esc(c)} / ${esc(t)}<input type="number" min="0" data-k="${esc(t+'|'+c)}" value="${esc(old[t+'|'+c])}"></label>`).join('')).join('');
+}
 const vpics=(p,c,k)=>{const a=p.vars?.[c]?.[k+'s'];return a?.length?a:pics(p,k)};
 function colorBlocks(p){
   const box=$('#vars'),want=list($('#colores').value);
@@ -90,8 +98,8 @@ const route=()=>location.hash.slice(1)||'inicio';
 function card(p){
   const i=items.indexOf(p),n=list(p.colores).length,out=p.stock==='0';
   const c0=list(p.colores)[0],f=vpics(p,c0,'foto');
-  return `<article class="prod"><a href="#p-${p.id}" aria-label="Ver prenda">${img(f[0])}</a><button data-next="${i}" ${f.length>1?'':'hidden'}>Ver más fotos</button><small>${n} ${n===1?'color':'colores'}</small>${p.promo?`<span class="badge">${esc(p.promo)}</span>`:''}
-  <h2><a href="#p-${p.id}">${esc(p.nombre)}</a></h2><small>${esc(p.desc)}</small><strong>${money(p.precio)}</strong>
+  return `<article class="prod"><a href="#p-${p.id}" aria-label="Ver prenda">${img(f[0])}</a><button data-next="${i}" ${f.length>1?'':'hidden'}>Ver más fotos</button><small>${n} ${n===1?'color':'colores'}</small>${tags(p)}
+  <h2><a href="#p-${p.id}">${esc(p.nombre)}</a></h2><small>${esc(p.desc)}</small>${before(p)}<strong>${money(p.precio)}</strong>
   ${+cfg.cuotas>1?`<small>${+cfg.cuotas} x ${money(p.precio/cfg.cuotas)} sin interés</small>`:''}
   ${+cfg.off>0?`<span class="red">${money(off(p.precio))} con transferencia</span>`:''}
   ${+p.stock>0?`<small>Quedan ${+p.stock} en stock</small>`:''}
@@ -99,21 +107,21 @@ function card(p){
   <button data-buy="${i}" ${out?'disabled':''}>${out?'Agotado':esc(val('bcomprar'))}</button></article>`;
 }
 function detail(id){
-  const p=items.find(x=>x.id===id);if(!p)return '<p>Cargando prenda… <a href="#productos">Ver productos</a></p>';
+  const p=items.find(x=>x.id===id&&!x.oculto);if(!p)return '<p>Cargando prenda… <a href="#productos">Ver productos</a></p>';
   const i=items.indexOf(p),c0=list(p.colores)[0],f=vpics(p,c0,'foto'),out=p.stock==='0';
   const row=(t,v)=>v?`<p><strong>${t}:</strong> ${esc(v)}</p>`:'';
   return `<p><a href="#productos">← Volver</a></p><article class="det"><div><div class="zoom">${img(f[0])}</div><small>Tocá la foto para agrandarla y deslizala para recorrerla.</small><div class="th thumbs">${thumbs(f)}</div></div>
-  <div>${p.promo?`<span class="badge">${esc(p.promo)}</span>`:''}<h2>${esc(p.nombre)}</h2><p>${esc(p.desc)}</p><p><strong>${money(p.precio)}</strong></p>
+  <div>${tags(p)}<h2>${esc(p.nombre)}</h2><p>${esc(p.desc)}</p><p>${before(p)} <strong>${money(p.precio)}</strong></p>
   ${+cfg.cuotas>1?`<p>${+cfg.cuotas} x ${money(p.precio/cfg.cuotas)} sin interés</p>`:''}${+cfg.off>0?`<p class="red">${money(off(p.precio))} con transferencia</p>`:''}${+p.stock>0?`<p>Quedan ${+p.stock} en stock</p>`:''}
   <p>Talle</p><div class="talles">${list(p.talles).map((t,n)=>`<button data-size="${esc(t)}" aria-pressed="${!n}">${esc(t)}</button>`).join('')}</div><select id="t${i}" hidden>${opts(list(p.talles))}</select><label>Color<select id="c${i}" data-i="${i}">${opts(list(p.colores))}</select></label><small class="est">${esc(p.vars?.[c0]?.estampa)}</small>
   <button data-buy="${i}" ${out?'disabled':''}>${out?'Agotado':esc(val('bcomprar'))}</button>
-  ${row('Categoría',p.cat)}${row('Tela',p.tela)}${row('Técnica de estampa',p.estampa)}${row('Ubicación de la estampa',p.ubic)}</div></article>
+  ${row('Marca',p.marca)}${row('Código',p.sku)}${row('Categoría',[p.cat,p.subcat].filter(Boolean).join(' / '))}${row('Material y composición',p.material)}${p.medidas?`<p><strong>Tabla de medidas:</strong></p><pre>${esc(p.medidas)}</pre>`:''}${row('Tela',p.tela)}${row('Técnica de estampa',p.estampa)}${row('Ubicación de la estampa',p.ubic)}</div></article>
   <div style="margin-top:24px">${['cuidados','devolucion','como'].filter(text).map(block).join('')}</div>`;
 }
 const thumbs=f=>f.length>1?f.map(x=>`<figure><button data-th="${esc(x)}" aria-label="Ver foto">${img(x,'mini')}</button></figure>`).join(''):'';
 function grid(){
   const q=$('#q').value.toLowerCase();
-  const a=items.filter(p=>(!cat||p.cat===cat)&&(p.nombre+' '+p.desc).toLowerCase().includes(q));
+  const a=items.filter(p=>!p.oculto&&(!cat||p.cat===cat)&&[p.nombre,p.desc,p.marca,p.sku,p.subcat].join(' ').toLowerCase().includes(q));
   return a.length?`<div class="grid">${a.map(card).join('')}</div>`:'<p>No hay prendas para mostrar todavía.</p>';
 }
 function cartView(){
@@ -153,7 +161,7 @@ function chrome(){
   const bar=$('#bar');bar.hidden=!cfg.anuncio;bar.firstChild.textContent=cfg.anuncio||'';
   if(/^#[0-9a-f]{6}$/i.test(cfg.color)&&cfg.color!=='#2743d6')document.documentElement.style.setProperty('--ac',cfg.color);
   $('#cartL').textContent=`Carrito (${cart.length})`;
-  $('#cat').innerHTML='<option value="">Categorías</option>'+opts([...new Set(items.map(p=>p.cat).filter(Boolean))]);$('#cat').value=cat;
+  $('#cat').innerHTML='<option value="">Categorías</option>'+opts([...new Set(items.filter(p=>!p.oculto).map(p=>p.cat).filter(Boolean))]);$('#cat').value=cat;
   $('#wsp').hidden=!wa();$('#wsp').href='https://wa.me/'+wa();
   $('#nav').hidden=route()!=='admin';$('#nav').href='#inicio';$('#nav').textContent='Ver la tienda';
 }
@@ -178,15 +186,18 @@ function renderAdmin(){
   if(!assets){$('#app').innerHTML='<p>Este panel es solo para la persona dueña de la tienda.</p>';return}
   const p=items.find(x=>x.id===edit)||{talles:'S, M, L, XL, XXL',colores:'Negro, Blanco',cat:'Remeras'};
   $('#app').innerHTML=`<div class="noprint adm"><details class="card"><summary>Configurar la tienda (banner, textos, WhatsApp)</summary>${field('anuncio','Barra de anuncios',cfg.anuncio)}${field('lema','Frase (si no hay banner)',cfg.lema)}${field('banners','Banners (elegí una o varias imágenes; reemplazan a las anteriores)','','file')}<button data-nobanner="1">Quitar banners</button>${field('off','Descuento por transferencia (%)',cfg.off,'number')}${field('cuotas','Cuotas sin interés',cfg.cuotas,'number')}${field('color','Color principal',cfg.color&&cfg.color!=='#2743d6'?cfg.color:'#b3001b','color')}${field('wa','Tu WhatsApp (ej: 5493431234567)',cfg.wa,'tel')}${Object.keys(PAGES).map(k=>area(PAGES[k][0],PAGES[k][1],text(k))).join('')}<label for="logoF">Cambiar logo (PNG sin fondo)</label><input id="logoF" type="file" accept="image/*">${EXTRA.map(([k,l,,t])=>t?field(k,l,val(k),t):field(k,l,val(k))).join('')}${Object.keys(PAGES).map(k=>field('t_'+k,'Título de la sección '+PAGES[k][1],cfg['t_'+k]||PAGES[k][1])).join('')}<button data-reset="1">Volver a los colores y logo originales</button><button id="saveCfg">Guardar cambios</button></details>
-  <section class="card"><h2>${edit?'Editar prenda':'Subir prenda'}</h2>${field('nombre','Nombre',p.nombre)}${field('desc','Descripción',p.desc)}${field('cat','Categoría',p.cat)}${field('precio','Precio en pesos',p.precio,'number')}${field('promo','Etiqueta (ej: Nuevo)',p.promo)}${field('stock','Stock (vacío = no mostrar)',p.stock,'number')}${field('talles','Talles (separados por coma)',p.talles)}${field('colores','Colores (separados por coma)',p.colores)}${field('tela','Tela y gramaje',p.tela||'Algodón peinado 24/1')}${field('estampa','Técnica de estampa',p.estampa||'DTF')}${field('ubic','Ubicación y tamaño de la estampa',p.ubic||'Pecho centrado, 28 cm de ancho')}${field('foto','Fotos de la prenda (podés elegir varias)','','file')}${field('diseno','Diseños a estampar, ej: frente, espalda, manga (podés elegir varios)','','file')}${edit?['foto','diseno'].map(k=>`<p>${k==='foto'?'Fotos':'Diseños'} ya guardados:</p><div class="th">${pics(p,k).map(id=>`<figure>${img(id,'')}${k==='foto'?'<button data-first="1">Poner primera</button>':''}<button data-gone="${esc(id)}">Quitar</button></figure>`).join('')||'Ninguno'}</div>`).join(''):''}<h2>Variantes por color</h2><p>Si un color no tiene fotos o diseño propios, usa los generales.</p><div id="vars"></div><label><input type="checkbox" id="quita" style="width:auto"> Sacar el fondo a las fotos nuevas</label><label>Cuánto fondo sacar<input id="tol" type="range" min="10" max="120" value="45"></label><div class="th" id="cutpv"></div><button id="saveP">Guardar prenda</button>${edit?'<button id="cancel">Cancelar</button>':''}</section>
-  ${items.map(x=>`<div class="card fila">${img(pics(x,'foto')[0],'mini')}<strong>${esc(x.nombre)}</strong> ${money(x.precio)}<button data-edit="${x.id}">Editar</button><button data-del="${x.id}">Borrar</button></div>`).join('')}</div>
+  <section class="card"><h2>${edit?'Editar prenda':'Subir prenda'}</h2>${field('nombre','Nombre',p.nombre)}${field('desc','Descripción',p.desc)}${field('cat','Categoría',p.cat)}${field('subcat','Subcategoría',p.subcat)}${field('marca','Marca',p.marca||'ZK')}${field('sku','Código o SKU',p.sku)}${field('antes','Precio anterior (opcional, para mostrar descuento)',p.antes,'number')}${field('precio','Precio en pesos',p.precio,'number')}${field('promo','Etiqueta (ej: Nuevo)',p.promo)}${field('stock','Stock (vacío = no mostrar)',p.stock,'number')}${field('talles','Talles (separados por coma)',p.talles)}${field('colores','Colores (separados por coma)',p.colores)}${field('tela','Tela y gramaje',p.tela||'Algodón peinado 24/1')}${field('estampa','Técnica de estampa',p.estampa||'DTF')}${field('ubic','Ubicación y tamaño de la estampa',p.ubic||'Pecho centrado, 28 cm de ancho')}${field('foto','Fotos de la prenda (podés elegir varias)','','file')}${field('diseno','Diseños a estampar, ej: frente, espalda, manga (podés elegir varios)','','file')}${edit?['foto','diseno'].map(k=>`<p>${k==='foto'?'Fotos':'Diseños'} ya guardados:</p><div class="th">${pics(p,k).map(id=>`<figure>${img(id,'')}${k==='foto'?'<button data-first="1">Poner primera</button>':''}<button data-gone="${esc(id)}">Quitar</button></figure>`).join('')||'Ninguno'}</div>`).join(''):''}${area('material','Material y composición',p.material||'')}${area('medidas','Tabla de medidas (opcional)',p.medidas||'')}
+  <p>Etiquetas</p>${TAGS.map(t=>`<label><input type="checkbox" class="tag" value="${t}" style="width:auto" ${p.tags?.includes(t)?'checked':''}> ${t}</label>`).join('')}
+  <label><input type="checkbox" id="oculto" style="width:auto" ${p.oculto?'checked':''}> Ocultar de la tienda</label>
+  <h2>Stock por talle y color</h2><p>Vacío = sin límite. 0 = agotado.</p><div id="stocks"></div><h2>Variantes por color</h2><p>Si un color no tiene fotos o diseño propios, usa los generales.</p><div id="vars"></div><label><input type="checkbox" id="quita" style="width:auto"> Sacar el fondo a las fotos nuevas</label><label>Cuánto fondo sacar<input id="tol" type="range" min="10" max="120" value="45"></label><div class="th" id="cutpv"></div><button id="saveP">Guardar prenda</button>${edit?'<button id="cancel">Cancelar</button>':''}</section>
+  ${items.map(x=>`<div class="card fila">${img(pics(x,'foto')[0],'mini')}<strong>${esc(x.nombre)}</strong> ${money(x.precio)}${x.oculto?'<small>Oculta</small>':''}<button data-hide="${x.id}">${x.oculto?'Publicar':'Ocultar'}</button><button data-edit="${x.id}">Editar</button><button data-del="${x.id}">Borrar</button></div>`).join('')}</div>
   ${items.length?`<section class="card"><h2>Ficha para el taller</h2><div class="noprint"><label>Prenda<select id="fp">${items.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}</select></label><label>Color<select id="fc"></select></label><div id="fq"></div>${field('fn','Notas para el taller')}</div><div id="ficha"></div><button class="noprint" id="copy">Copiar texto de la ficha</button></section>`:''}`;
   for(const i of ['foto','diseno','banners'])$('#'+i).accept='image/*';
   for(const i of ['banners','foto','diseno'])$('#'+i).multiple=true;
   gone.clear();
   for(const i of ['banners','foto','diseno']){const box=document.createElement('div');box.className='th';$('#'+i).after(box);
     $('#'+i).addEventListener('change',e=>{box.innerHTML='';for(const f of e.target.files){const r=new FileReader();r.onload=()=>{const m=new Image();m.src=r.result;m.alt=f.name;const g=document.createElement('figure');g.append(m);box.append(g)};r.readAsDataURL(f)}})}
-  colorBlocks(p);
+  colorBlocks(p);stockGrid(p);
   if(items.length)pick();
 }
 function pick(){
@@ -220,7 +231,7 @@ function order(){
 }
 async function recommend(){
   const ids=me.pedidos.flatMap(o=>o.cosas.map(c=>c.id)),cats=new Set(items.filter(p=>ids.includes(p.id)).map(p=>p.cat));
-  recs=items.filter(p=>p.stock!=='0'&&!ids.includes(p.id)&&cats.has(p.cat)).slice(0,3).map(p=>({id:p.id,motivo:'Porque pediste algo de '+(p.cat||'esta línea')}));
+  recs=items.filter(p=>!p.oculto&&p.stock!=='0'&&!ids.includes(p.id)&&cats.has(p.cat)).slice(0,3).map(p=>({id:p.id,motivo:'Porque pediste algo de '+(p.cat||'esta línea')}));
   aiMsg=recs.length?'':'Todavía no hay sugerencias.';render();
 }
 async function loadMe(){
@@ -236,10 +247,13 @@ const store=()=>{try{localStorage.zkcart=JSON.stringify(cart)}catch(e){}};
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   try{
-    if(d.buy){const i=d.buy,p=items[i];cart.push({id:p.id,txt:`${p.nombre}, talle ${$('#t'+i).value}, color ${$('#c'+i).value}`,precio:p.precio});store();chrome();b.textContent='Agregado al carrito'}
+    if(d.buy){const i=d.buy,p=items[i],t=$('#t'+i).value,c=$('#c'+i).value;
+      if(cart.filter(x=>x.id===p.id&&x.key===t+'|'+c).length>=left(p,t,c)){b.textContent='Sin stock en ese talle y color';return}
+      cart.push({id:p.id,key:t+'|'+c,txt:`${p.nombre}, talle ${$('#t'+i).value}, color ${$('#c'+i).value}`,precio:p.precio});store();chrome();b.textContent='Agregado al carrito'}
     else if(b.id==='saveMe'){me.nombre=$('#uname').value;keep();say('Nombre guardado.')}
     else if(b.id==='rec'){await recommend()}
     else if(b.id==='saved'){order();location.hash='cuenta'}
+    else if(d.hide){const {id,...o}=items.find(x=>x.id===d.hide);await db.doc('prendas/'+id).set({...o,oculto:!o.oculto});say(o.oculto?'Prenda publicada.':'Prenda oculta.')}
     else if(d.rm){cart.splice(d.rm,1);store();render()}
     else if(d.go){slide+=+d.go;banner()}
     else if(d.first){const g=b.parentNode;g.parentNode.prepend(g);say('Tocá Guardar prenda para aplicar el orden.')}
@@ -264,7 +278,9 @@ document.addEventListener('click',async e=>{
       b.disabled=true;say('Guardando…');
       const old=items.find(x=>x.id===edit)||{},o={};
       const pos=[...document.querySelectorAll('[data-gone]')].map(x=>x.dataset.gone),sortPos=a=>a.sort((x,y)=>pos.indexOf(x)-pos.indexOf(y));
-      for(const k of ['nombre','desc','cat','precio','promo','stock','talles','colores','tela','estampa','ubic'])o[k]=$('#'+k).value;
+      for(const k of ['nombre','desc','cat','precio','promo','stock','talles','colores','tela','estampa','ubic','subcat','marca','sku','antes','material','medidas'])o[k]=$('#'+k).value;
+      o.tags=[...document.querySelectorAll('.tag:checked')].map(x=>x.value);o.oculto=$('#oculto').checked;
+      o.stocks=Object.fromEntries([...$('#stocks').querySelectorAll('input')].map(x=>[x.dataset.k,x.value]));
       for(const k of ['foto','diseno']){const ids=sortPos(pics(old,k).filter(x=>!gone.has(x)));for(const f of $('#'+k).files)ids.push((await assets.upload(k==='foto'?await prep(f):f)).id);o[k+'s']=ids}
       o.vars={};
       for(const d of $('#vars').children){const c=d.dataset.c,v={estampa:d.querySelector('.ve').value};
@@ -279,7 +295,8 @@ $('#app').addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset.i){const p=items[t.dataset.i],card=t.closest('article'),f=vpics(p,t.value,'foto'),b=card.querySelector('[data-next]');
     card.querySelector('.foto').outerHTML=img(f[0]);if(b){b.dataset.n=0;b.hidden=f.length<2}const th=card.querySelector('.thumbs');if(th){th.innerHTML=thumbs(f);const z=card.querySelector('.zoom');z.classList.remove('on');z.style.height=''}card.querySelector('.est').textContent=p.vars?.[t.value]?.estampa||''}
-  else if(t.id==='colores')colorBlocks(items.find(x=>x.id===edit)||{});
+  else if(t.id==='talles')stockGrid(items.find(x=>x.id===edit)||{});
+  else if(t.id==='colores')stockGrid(items.find(x=>x.id===edit)||{}),colorBlocks(items.find(x=>x.id===edit)||{});
   else if(t.matches('.vf,.vd')){const l=t.closest('label');l.querySelectorAll('figure').forEach(x=>x.remove());for(const f of t.files){const r=new FileReader();r.onload=()=>{const g=document.createElement('figure'),m=new Image();m.src=r.result;m.alt=f.name;m.width=90;g.append(m);l.append(g)};r.readAsDataURL(f)}}
 });
 $('#app').addEventListener('click',e=>{const z=e.target.closest('.zoom');if(!z)return;const r=z.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
